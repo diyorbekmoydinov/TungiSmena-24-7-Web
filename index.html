@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TUNGI SMENA: 24/7 — v3.0</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230b1116'/%3E%3Crect x='4' y='4' width='56' height='56' rx='7' fill='none' stroke='%23f5b342' stroke-width='4'/%3E%3Ccircle cx='18' cy='18' r='6' fill='%23e03c3c'/%3E%3Ctext x='32' y='48' font-family='monospace' font-weight='bold' font-size='20' fill='%23f5b342' text-anchor='middle'%3E24/7%3C/text%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Retro VHS Startup Loading Screen (blocks clicks until all assets & shaders are ready!) -->
+    <div id="loading-screen" class="loading-screen">
+      <div class="loading-box">
+        <div class="title-kicker">
+          <span class="rec-dot"></span>
+          <span>VHS KASETA YUKLANMOQDA • 19.12.2004</span>
+        </div>
+        <div class="loading-title">TUNGI SMENA <span>24/7</span></div>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div class="loading-meta">
+          <span id="loading-status">3D dunyo va teksturalar yuklanmoqda...</span>
+          <span id="loading-pct">12%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- VHS Camcorder HUD (hidden on Main Menu for clean cinematic title screen) -->
+    <div id="vhs-hud" class="vhs-hud" hidden>
+      <div class="vhs-top-left">
+        <span class="rec-dot"></span>
+        <span>REC</span>
+        <span class="vhs-sep">•</span>
+        <span id="vhs-date">19.12.2004</span>
+        <span class="vhs-sep">•</span>
+        <span class="vhs-ver">v3.0</span>
+        <span class="vhs-sep">•</span>
+        <span id="perf-badge" class="perf-badge">60 FPS</span>
+      </div>
+
+      <div id="gpu-warn" class="gpu-warn" hidden>
+        ⚠ Chrome GPU tezlatishi o‘chiq (CPU rejim) — silliq 60+ FPS uchun Chrome → Sozlamalar → Tizim → «Grafik tezlatish» ni yoqing
+      </div>
+
+      <div class="vhs-top-center" id="objective-bar" hidden>
+        <div class="obj-label">JORIY VAZIFA</div>
+        <div class="obj-text" id="objective-text">Do'kon chiroqlarini yoqing</div>
+      </div>
+
+      <div class="vhs-top-right">
+        <div id="game-clock">00:00</div>
+        <div id="shift-phase">TUNGI SMENA</div>
+      </div>
+
+      <div class="vhs-bottom-left" id="status-pills" hidden>
+        <span class="pill" id="pill-flashlight">[F] FONAR: O'CHIQ</span>
+        <span class="pill" id="pill-front-door">OLD ESHIK: OCHIQ</span>
+        <span class="pill" id="pill-back-door">ORQA ESHIK: QULFLI</span>
+        <span class="pill" id="pill-carry" hidden>QO'LDA: BO'SH</span>
+        <span class="pill" id="pill-clues" hidden>DALILLAR: 0/2</span>
+        <span class="pill" id="pill-profit">FOYDA: 0 / 500 000 SO'M</span>
+      </div>
+
+      <div class="vhs-bottom-right" id="controls-hint" hidden>
+        WASD Yurish • [E] Eshik / Harakat • [Q] Qo'yish • Chap tugma Artish • [F] Fonar • [J] Qoidalar • [Tab] Pauza
+      </div>
+    </div>
+
+    <!-- Center Crosshair, Interaction & Real-Time Cleaning Progress -->
+    <div id="crosshair-wrap" hidden>
+      <div id="crosshair"></div>
+      <div id="clean-progress-box" hidden>
+        <div id="clean-progress-title">OYNA ARTISH — Chap tugmani bosib suring</div>
+        <div class="clean-bar-bg"><div id="clean-bar-fill"></div></div>
+        <div id="clean-progress-pct">0%</div>
+      </div>
+      <div id="interact-prompt" hidden>
+        <span class="key-badge">E</span>
+        <span id="interact-label">Harakat</span>
+      </div>
+    </div>
+
+    <!-- 2004 O'zbek So'mi Checkout Change Drawer (Compact bottom-right overlay) -->
+    <div id="change-drawer" hidden>
+      <div class="cd-header">
+        <span>KASSA • 2004 O'ZBEK SO'MI QAYTIMI</span>
+        <span class="cd-cust" id="cd-customer-name">Xaridor</span>
+      </div>
+      <div class="cd-grid">
+        <div>Jami narx: <b id="cd-total">0 so'm</b></div>
+        <div>Berildi: <b id="cd-paid">0 so'm</b></div>
+        <div class="cd-need">Kerakli qaytim: <b id="cd-change-needed">0 so'm</b></div>
+        <div class="cd-given">Siz berdingiz: <b id="cd-change-given">0 so'm</b></div>
+      </div>
+      <!-- 2004 O'zbek So'mi UV Banknote Inspection Strip -->
+      <div class="cd-uv-panel" id="cd-uv-panel">
+        <div class="cd-bill-card" id="cd-bill-card">
+          <div class="cd-bill-top">
+            <span id="cd-bill-denom">5 000 SO'M</span>
+            <span class="cd-bill-ser" id="cd-bill-ser">AA 408129</span>
+          </div>
+          <div class="cd-bill-mid" id="cd-uv-status">O‘ZBEKISTON MARKAZIY BANKI • 2004</div>
+          <div class="cd-uv-thread" id="cd-uv-thread"></div>
+        </div>
+        <div class="cd-uv-btns">
+          <button id="btn-uv-toggle" class="cd-act-btn uv-btn">UV CHIROQ [U]</button>
+          <button id="btn-reject-fake" class="cd-act-btn danger" hidden>⚠ QALBAKI PUL!</button>
+        </div>
+      </div>
+      <div class="cd-bills">
+        <button class="bill-btn bill-500" data-val="500">+500 SO'M</button>
+        <button class="bill-btn bill-1000" data-val="1000">+1 000 SO'M</button>
+        <button class="bill-btn bill-5000" data-val="5000">+5 000 SO'M</button>
+      </div>
+      <div class="cd-actions">
+        <button id="btn-change-clear" class="cd-act-btn">TOZALASH</button>
+        <button id="btn-change-submit" class="cd-act-btn primary">QAYTIM BERISH ✓</button>
+      </div>
+      <div class="cd-anomaly-row" id="cd-anomaly-row" hidden>
+        <button id="btn-reject-customer" class="cd-act-btn danger">⚠ SHUBHALI MIJOZNI RAD ETISH [R]</button>
+      </div>
+    </div>
+
+    <!-- Interactive 2-Choice Phone Call Box (02:30) -->
+    <div id="phone-choice-box" hidden>
+      <div class="pc-kicker">☎ KIRUVCHI QO'NG'IROQ • NOMA'LUM RAQAM</div>
+      <div class="pc-question">"Allo... kechasi do'konda yolg'izmisiz?"</div>
+      <div class="pc-choices">
+        <button id="btn-phone-choice-1" class="pc-btn"><span class="key-badge">1</span> Ha, do'konda yolg'izman...</button>
+        <button id="btn-phone-choice-2" class="pc-btn"><span class="key-badge">2</span> Yo'q, sherigim omborda, hozir chaqiraman.</button>
+      </div>
+    </div>
+
+    <!-- Golden Achievement Unlock Toast -->
+    <div id="ach-toast" hidden>
+      <div class="ach-kicker">★ YUTUQ OCHILDI</div>
+      <div class="ach-title" id="ach-toast-title">TOZALIK USTASI</div>
+      <div class="ach-desc" id="ach-toast-desc">Pol va vitrinalar mukammal tozalandi</div>
+    </div>
+
+    <!-- Subtitle / Dialogue Box -->
+    <div id="dialogue-box" hidden>
+      <div id="dialogue-speaker"></div>
+      <div id="dialogue-text"></div>
+    </div>
+
+    <!-- Temporary Toast -->
+    <div id="toast-box" hidden></div>
+
+    <!-- Shift Journal & Night Rules Overlay ([J]) -->
+    <div id="journal-overlay" class="screen-overlay center-modal" hidden>
+      <div class="menu-panel journal-panel">
+        <div class="menu-tag">TOSHKENT MINIMARKET 24/7 • SMENA DAFTARI [J]</div>
+        <h2 class="pause-title">TUNGI SMENA QOIDALARI</h2>
+        <ul class="rules-list" id="rules-list">
+          <li>1. Chiroqlarni yoqing, <b>Xodimlar xonasidan</b> shvabrani <b>[E]</b> bilan olib polni, <b>vitrina yonidan</b> oyna artgichni <b>[E]</b> bilan olib oynalarni tozalang — so‘ng joyiga qaytaring.</li>
+          <li>2. Xaridorlar zaldan o'zlari mahsulot olib kassa oldida <b>navbat</b> hosil qiladi — skanerlab, <b>UV chiroq [U]</b> bilan qalbaki pulni tekshiring, issiq somsa so'rasa pechda <b>[E]</b> bilan qizdirib bering.</li>
+          <li>3. Soat <b>01:00</b> da orqa eshikka tungi yuk mashinasi keladi — qutilarni ichkariga olib, bo'sh tokchalarni to'ldiring va axlatni tashqariga chiqaring.</li>
+          <li class="rule-warn">4. <b>DIQQAT (02:30+):</b> Bir xil mahsulotdan 3+ dona olib, boshi g'alati qiyshayib qaltirayotgan mijozga <b>XIZMAT KO'RSATMANG</b> — kassada rad eting!</li>
+          <li class="rule-warn">5. <b>DIQQAT (05:00+):</b> Qidiruvdagi shaxs ham old, ham orqa eshikdan kirishga urinadi — <b>5 ta CCTV</b> ni kuzating va ikkala eshikni qulfli saqlang!</li>
+        </ul>
+        <div class="clues-box" id="journal-clues">
+          <div class="clues-title">YASHIRIN DALILLAR (MAXFIY 02 YAKUN UCHUN):</div>
+          <div id="clue-1-status">☐ 1-dalil: Xodimlar xonasidagi eski smena jurnali (topilmadi)</div>
+          <div id="clue-2-status">☐ 2-dalil: Yuk qutisi ichidagi yashirin xat (topilmadi)</div>
+          <div class="contract-line" id="journal-contract">📄 DIREKTOR SHARTNOMASI: 0 / 500 000 SO'M FOYDA → +150 000 BONUS</div>
+        </div>
+        <div class="menu-actions">
+          <button id="btn-close-journal" class="btn-primary">[J / ESC] YOPISH</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4-Camera Live CCTV Overlay -->
+    <div id="cctv-overlay" hidden>
+      <div class="cctv-frame">
+        <div class="cctv-header">
+          <div class="cctv-title">
+            <span class="rec-dot"></span>
+            <span id="cctv-cam-name">CAM-01 • KO'CHA</span>
+          </div>
+          <div class="cctv-meta" id="cctv-time">19.12.2004 • 00:00</div>
+        </div>
+        <div class="cctv-screen-wrap">
+          <div class="cctv-scanlines"></div>
+          <div class="cctv-status-badge" id="cctv-alert-badge" hidden>HARAKAT ANIQLANDI</div>
+        </div>
+        <div class="cctv-controls cctv-controls-5">
+          <button class="cctv-btn active" data-cam="0">[1] KO'CHA</button>
+          <button class="cctv-btn" data-cam="1">[2] SAVDO ZALI</button>
+          <button class="cctv-btn" data-cam="2">[3] OMBOR</button>
+          <button class="cctv-btn" data-cam="3">[4] ORQA ESHIK</button>
+          <button class="cctv-btn" data-cam="4">[5] TOR KO'CHA</button>
+          <button class="cctv-btn cctv-close" id="btn-close-cctv">[E/ESC] CHIQISH</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean Minimalist AAA PC Horror Title Screen -->
+    <div id="main-menu" class="title-screen">
+      <div class="title-left-col">
+        <div class="title-kicker">
+          <span class="rec-dot"></span>
+          <span>TOSHKENT • 19.12.2004</span>
+        </div>
+        <h1 class="hero-title">
+          TUNGI SMENA
+          <span class="hero-sub-num">24/7</span>
+        </h1>
+        <p class="hero-tagline">00:00 — 06:00 • Yolg‘iz tungi smena</p>
+
+        <nav class="game-menu-list" aria-label="Bosh menyu">
+          <button id="btn-continue" class="gm-menu-btn primary" hidden>
+            <span class="gm-btn-ico">⏯</span>
+            <span class="gm-btn-txt" id="btn-continue-txt">DAVOM ETTIRISH</span>
+            <span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-start" class="gm-menu-btn primary">
+            <span class="gm-btn-ico">▶</span>
+            <span class="gm-btn-txt">O'YINNI BOSHLASH</span>
+            <span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-open-settings" class="gm-menu-btn">
+            <span class="gm-btn-ico">⚙</span>
+            <span class="gm-btn-txt">SOZLAMALAR</span>
+            <span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-open-controls" class="gm-menu-btn">
+            <span class="gm-btn-ico">⌨</span>
+            <span class="gm-btn-txt">BOSHQARUV</span>
+            <span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-menu-fullscreen" class="gm-menu-btn">
+            <span class="gm-btn-ico">⛶</span>
+            <span class="gm-btn-txt">TO'LIQ EKRAN</span>
+            <span class="gm-btn-arr">›</span>
+          </button>
+        </nav>
+
+        <div class="menu-ach-card" id="menu-achievements">
+          <div class="menu-ach-head">
+            <span>★ YUTUQLAR</span>
+            <span id="menu-ach-count">0 / 8</span>
+          </div>
+          <div class="menu-ach-pills" id="menu-ach-pills"></div>
+        </div>
+      </div>
+      <div class="title-bottom-meta">v3.0 • Katta Chilonzor Kvartali • 5-Cam CCTV • 3D Audio</div>
+    </div>
+
+    <!-- Real Tabbed PC Game Settings Modal (Graphics / Audio / Controls) -->
+    <div id="settings-modal" class="screen-overlay center-modal" hidden>
+      <div class="game-modal">
+        <div class="gm-header">
+          <div>
+            <div class="gm-kicker">TIZIM SOZLAMALARI</div>
+            <h2 class="gm-title">SOZLAMALAR</h2>
+          </div>
+          <button id="btn-settings-x" class="gm-close-x" title="Yopish">✕</button>
+        </div>
+
+        <div class="gm-tabs">
+          <button class="gm-tab active" data-tab="graphics">GRAFIKA &amp; VHS</button>
+          <button class="gm-tab" data-tab="audio">AUDIO</button>
+          <button class="gm-tab" data-tab="controls">BOSHQARUV</button>
+        </div>
+
+        <!-- TAB 1: GRAFIKA -->
+        <div class="gm-pane" id="tab-graphics">
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Grafik sifati</div>
+              <div class="gm-row-sub">Soyalar va piksellar aniqligi</div>
+            </div>
+            <div class="seg-group" id="seg-quality">
+              <button class="seg-btn" data-q="low">PAST</button>
+              <button class="seg-btn" data-q="medium">O'RTA</button>
+              <button class="seg-btn active" data-q="high">YUQORI</button>
+            </div>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Yorqinlik (Gamma)</div>
+              <div class="gm-row-sub">Qorong‘i xonalar ko‘rinishi</div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" class="pro-slider" id="set-brightness" min="90" max="190" value="108" />
+              <span class="slider-val" id="val-brightness">108%</span>
+            </div>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">VHS kamera effekti</div>
+              <div class="gm-row-sub">CRT chiziqlar, donadorlik, xromatik siljish</div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" class="pro-slider" id="set-vhs" min="0" max="100" value="25" />
+              <span class="slider-val" id="val-vhs">25%</span>
+            </div>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Ko‘rish burchagi (FOV)</div>
+              <div class="gm-row-sub">1-shaxs kamera kengligi</div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" class="pro-slider" id="set-fov" min="60" max="90" value="68" />
+              <span class="slider-val" id="val-fov">68°</span>
+            </div>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Ekran rejimi</div>
+              <div class="gm-row-sub">To‘liq ekranda o‘ynash tavsiya etiladi</div>
+            </div>
+            <button id="btn-fullscreen" class="toggle-btn">TO'LIQ EKRAN</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: AUDIO -->
+        <div class="gm-pane" id="tab-audio" hidden>
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Umumiy ovoz (Master)</div>
+              <div class="gm-row-sub">Barcha o‘yin tovushlari balandligi</div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" class="pro-slider" id="set-volume" min="0" max="100" value="75" />
+              <span class="slider-val" id="val-volume">75%</span>
+            </div>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Muhit va yomg‘ir (Ambience)</div>
+              <div class="gm-row-sub">Yomg‘ir, muzlatkich, tungi ko‘cha, radio</div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" class="pro-slider" id="set-ambience" min="0" max="100" value="85" />
+              <span class="slider-val" id="val-ambience">85%</span>
+            </div>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Effektlar (SFX)</div>
+              <div class="gm-row-sub">Qadam, eshik taqillashi, skaner, stinger</div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" class="pro-slider" id="set-sfx" min="0" max="100" value="90" />
+              <span class="slider-val" id="val-sfx">90%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: BOSHQARUV -->
+        <div class="gm-pane" id="tab-controls" hidden>
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Sichqoncha sezgirligi</div>
+              <div class="gm-row-sub">Atrofga qarash tezligi</div>
+            </div>
+            <div class="slider-wrap">
+              <input type="range" class="pro-slider" id="set-sens" min="20" max="200" value="100" />
+              <span class="slider-val" id="val-sens">1.0x</span>
+            </div>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Sichqoncha Y-o‘qini teskari qilish</div>
+              <div class="gm-row-sub">Tepaga/pastga qarash yo‘nalishi</div>
+            </div>
+            <button id="btn-invert-y" class="toggle-btn">O'CHIQ</button>
+          </div>
+
+          <div class="gm-row">
+            <div class="gm-row-info">
+              <div class="gm-row-title">Yurishda bosh tebranishi (Head Bob)</div>
+              <div class="gm-row-sub">Real qadam harakati effekti</div>
+            </div>
+            <button id="btn-head-bob" class="toggle-btn active">YONIQ</button>
+          </div>
+        </div>
+
+        <div class="gm-footer">
+          <button id="btn-reset-settings" class="gm-btn-ghost">STANDARTGA QAYTARISH</button>
+          <button id="btn-close-settings" class="gm-btn-save">SAQLASH VA YOPISH</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean Controls Guide Modal -->
+    <div id="controls-modal" class="screen-overlay center-modal" hidden>
+      <div class="game-modal compact-modal">
+        <div class="gm-header">
+          <div>
+            <div class="gm-kicker">KLAVIATURA VA SICHQONCHA</div>
+            <h2 class="gm-title">BOSHQARUV</h2>
+          </div>
+          <button id="btn-controls-x" class="gm-close-x">✕</button>
+        </div>
+        <div class="keybind-grid">
+          <div class="kb-row"><span class="kb-key">W A S D</span><span>Yurish (Shift — tez yurish)</span></div>
+          <div class="kb-row"><span class="kb-key">SICHQONCHA</span><span>Atrofga qarash</span></div>
+          <div class="kb-row"><span class="kb-key">CHAP TUGMA</span><span>Shvabra va oyna artgich bilan artish</span></div>
+          <div class="kb-row"><span class="kb-key">E</span><span>Asbob / yuk olish • Eshik • Kassa • Pech • CCTV • Qulf</span></div>
+          <div class="kb-row"><span class="kb-key">Q</span><span>Qo‘ldagi shvabra yoki oyna artgichni joyiga qaytarish</span></div>
+          <div class="kb-row"><span class="kb-key">F</span><span>Fonarni yoqish / o‘chirish</span></div>
+          <div class="kb-row"><span class="kb-key">U</span><span>Kassada UV chiroq bilan qalbaki pulni tekshirish</span></div>
+          <div class="kb-row"><span class="kb-key">1–5 / ENTER</span><span>Kassada qaytim (1/2/3/Enter) • CCTV kameralar (1–5)</span></div>
+          <div class="kb-row"><span class="kb-key">J</span><span>Tungi smena qoidalari va dalillar daftari</span></div>
+          <div class="kb-row"><span class="kb-key">R</span><span>Shubhali (anomaliya) mijozni rad etish</span></div>
+          <div class="kb-row"><span class="kb-key">TAB / ESC</span><span>Pauza menyusi</span></div>
+        </div>
+        <div class="gm-footer">
+          <span></span>
+          <button id="btn-close-controls" class="gm-btn-save">TUSHUNARLI</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sleek Uniform Horror Pause Overlay -->
+    <div id="pause-menu" class="screen-overlay center-modal" hidden>
+      <div class="pause-clean-box">
+        <div class="title-kicker"><span class="rec-dot"></span><span>KASETA TO'XTATILDI</span></div>
+        <h2 class="pause-big-title">PAUZA</h2>
+        <nav class="game-menu-list">
+          <button id="btn-resume" class="gm-menu-btn primary">
+            <span class="gm-btn-ico">▶</span><span class="gm-btn-txt">DAVOM ETTIRISH</span><span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-pause-settings" class="gm-menu-btn">
+            <span class="gm-btn-ico">⚙</span><span class="gm-btn-txt">SOZLAMALAR</span><span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-pause-controls" class="gm-menu-btn">
+            <span class="gm-btn-ico">⌨</span><span class="gm-btn-txt">BOSHQARUV</span><span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-restart-pause" class="gm-menu-btn">
+            <span class="gm-btn-ico">↺</span><span class="gm-btn-txt">QAYTADAN BOSHLASH</span><span class="gm-btn-arr">›</span>
+          </button>
+          <button id="btn-to-menu-pause" class="gm-menu-btn">
+            <span class="gm-btn-ico">←</span><span class="gm-btn-txt">BOSH MENYU</span><span class="gm-btn-arr">›</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- VHS Signal Lost Overlay -->
+    <div id="signal-lost-overlay" hidden>
+      <div class="signal-lost-text">
+        <div class="sl-big">NO SIGNAL</div>
+        <div class="sl-sub">VHS ALOQA UZILDI • 20.12.2004</div>
+      </div>
+    </div>
+
+    <!-- Ending Screen (3 Endings: Good / Secret 02 / Bad) -->
+    <div id="ending-screen" class="screen-overlay center-modal" hidden>
+      <div class="menu-panel ending-panel" id="ending-panel">
+        <div class="menu-tag" id="ending-tag">YAKUN</div>
+        <h1 class="ending-title" id="ending-title">ERTALABKI SMENA</h1>
+        <p class="ending-desc" id="ending-desc"></p>
+        <div class="ending-stats" id="ending-stats"></div>
+        <div class="menu-actions">
+          <button id="btn-retry-checkpoint" class="btn-primary" hidden>⏯ OXIRGI BOSQICHDAN DAVOM ETTIRISH</button>
+          <button id="btn-play-again" class="btn-primary">↺ QAYTA O'YNASH (00:00)</button>
+          <button id="btn-ending-menu" class="btn-secondary">BOSH MENYU</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
